@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Flow — AI Routine & IELTS Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f12; --surface: #1a1a22; --s2: #22222e; --s3: #2a2a38;
+    --border: #2e2e3e; --text: #e8e6f0; --dim: #8886a0; --muted: #5c5a72;
+    --accent: #a78bfa; --asoft: rgba(167,139,250,0.12); --aglow: rgba(167,139,250,0.25);
+    --green: #6ee7b7; --gsoft: rgba(110,231,183,0.12);
+    --amber: #fbbf24; --amsoft: rgba(251,191,36,0.12);
+    --rose: #fb7185; --rsoft: rgba(251,113,133,0.12);
+    --blue: #7dd3fc; --r: 14px; --rs: 8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; overflow-x:hidden; }
+  body::before { content:''; position:fixed; top:-200px; left:-200px; width:600px; height:600px; background:radial-gradient(circle,rgba(167,139,250,0.06),transparent 70%); pointer-events:none; z-index:0; }
+  body::after  { content:''; position:fixed; bottom:-300px; right:-200px; width:700px; height:700px; background:radial-gradient(circle,rgba(110,231,183,0.04),transparent 70%); pointer-events:none; z-index:0; }
+  .app { position:relative; z-index:1; max-width:1200px; margin:0 auto; padding:32px 24px 60px; }
+
+  /* Header */
+  .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:36px; flex-wrap:wrap; gap:16px; }
+  .header h1 { font-family:'Fraunces',serif; font-weight:700; font-size:32px; background:linear-gradient(135deg,var(--accent),var(--green)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; letter-spacing:-0.5px; }
+  .header-date { font-size:14px; color:var(--dim); background:var(--surface); border:1px solid var(--border); padding:8px 16px; border-radius:99px; }
+
+  /* Tabs */
+  .tabs { display:flex; gap:4px; background:var(--surface); border-radius:12px; padding:4px; margin-bottom:32px; border:1px solid var(--border); width:fit-content; }
+  .tab { padding:10px 22px; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer; color:var(--dim); transition:all .25s; border:none; background:none; font-family:inherit; }
+  .tab:hover { color:var(--text); }
+  .tab.active { background:var(--asoft); color:var(--accent); box-shadow:0 0 20px var(--aglow); }
+
+  /* Panels */
+  .panel { display:none; animation:fadeIn .35s ease; }
+  .panel.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* Card */
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:24px; margin-bottom:20px; }
+  .card-title { font-family:'Fraunces',serif; font-weight:500; font-size:18px; margin-bottom:16px; display:flex; align-items:center; gap:10px; }
+  .icon { width:32px; height:32px; border-radius:var(--rs); display:flex; align-items:center; justify-content:center; font-size:16px; }
+
+  /* Grid */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+  @media(max-width:768px){ .grid-2,.grid-3{grid-template-columns:1fr} }
+
+  /* Routine Controls */
+  .routine-controls { display:flex; gap:12px; margin-bottom:20px; flex-wrap:wrap; align-items:flex-end; }
+  .ctrl-group { display:flex; flex-direction:column; gap:5px; }
+  .ctrl-group label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.8px; color:var(--dim); }
+  .routine-select { font-family:'DM Sans',sans-serif; font-size:14px; padding:10px 14px; border-radius:var(--rs); border:1px solid var(--border); background:var(--s2); color:var(--text); cursor:pointer; transition:border-color .2s; }
+  .routine-select:focus { outline:none; border-color:var(--accent); }
+  .routine-btn { font-family:'DM Sans',sans-serif; font-size:14px; font-weight:600; padding:10px 24px; border-radius:var(--rs); border:none; background:linear-gradient(135deg,var(--accent),#8b5cf6); color:#fff; cursor:pointer; transition:all .2s; align-self:flex-end; }
+  .routine-btn:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 4px 20px var(--aglow); }
+  .routine-btn:disabled { opacity:.55; cursor:not-allowed; transform:none; }
+
+  /* Routine Timeline */
+  .routine-timeline { position:relative; padding-left:28px; margin-top:4px; }
+  .routine-timeline::before { content:''; position:absolute; left:8px; top:8px; bottom:8px; width:2px; background:var(--border); border-radius:2px; }
+  .routine-item { position:relative; padding:10px 0 10px 20px; display:flex; align-items:flex-start; gap:14px; animation:slideIn .3s ease both; }
+  .routine-item::before { content:''; position:absolute; left:-24px; top:17px; width:10px; height:10px; border-radius:50%; background:var(--accent); border:2px solid var(--bg); z-index:1; }
+  .routine-item .time { font-size:13px; font-weight:600; color:var(--accent); min-width:68px; padding-top:2px; }
+  .routine-item .activity { font-size:14px; color:var(--text); line-height:1.5; }
+  .routine-item .activity small { display:block; color:var(--dim); font-size:12px; margin-top:2px; }
+  @keyframes slideIn { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:translateX(0)} }
+
+  /* Stat pills */
+  .stat-pills { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px; }
+  .stat-pill { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:16px 22px; flex:1; min-width:130px; }
+  .stat-pill .label { font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--dim); font-weight:600; margin-bottom:6px; }
+  .stat-pill .value { font-family:'Fraunces',serif; font-size:26px; font-weight:700; }
+
+  /* Habit Tracker */
+  .habit-row { display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--border); }
+  .habit-row:last-child { border-bottom:none; }
+  .habit-name { flex:1; font-size:14px; font-weight:500; }
+  .habit-days { display:flex; gap:6px; }
+  .habit-day { width:32px; height:32px; border-radius:var(--rs); border:1.5px solid var(--border); background:var(--s2); cursor:pointer; transition:all .2s; display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--muted); }
+  .habit-day:hover { border-color:var(--accent); }
+  .habit-day.checked { background:var(--gsoft); border-color:var(--green); color:var(--green); }
+  .habit-day.checked::after { content:'✓'; font-weight:700; font-size:13px; }
+  .habit-streak { font-size:12px; font-weight:600; color:var(--amber); background:var(--amsoft); padding:4px 10px; border-radius:99px; min-width:46px; text-align:center; }
+  .add-habit-row { display:flex; gap:10px; margin-top:16px; }
+  .add-habit-input { flex:1; padding:10px 14px; background:var(--s2); border:1px solid var(--border); border-radius:var(--rs); color:var(--text); font-family:inherit; font-size:14px; }
+  .add-habit-input:focus { outline:none; border-color:var(--accent); }
+  .add-habit-btn { padding:10px 18px; background:var(--gsoft); border:1px solid var(--green); color:var(--green); border-radius:var(--rs); font-weight:600; cursor:pointer; font-family:inherit; font-size:14px; transition:all .2s; }
+  .add-habit-btn:hover { background:rgba(110,231,183,.2); }
+
+  /* IELTS */
+  .ielts-scores { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+  @media(max-width:600px){ .ielts-scores{grid-template-columns:repeat(2,1fr)} }
+  .ielts-score-card { text-align:center; padding:20px 12px; border-radius:var(--r); border:1px solid var(--border); background:var(--s2); position:relative; overflow:hidden; }
+  .ielts-score-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+  .ielts-score-card.listening::before{background:var(--accent)}
+  .ielts-score-card.reading::before{background:var(--green)}
+  .ielts-score-card.writing::before{background:var(--amber)}
+  .ielts-score-card.speaking::before{background:var(--rose)}
+  .ielts-score-card label { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--dim); font-weight:600; display:block; margin-bottom:8px; }
+  .ielts-score-input { width:70px; text-align:center; font-size:28px; font-weight:700; font-family:'Fraunces',serif; background:none; border:none; outline:none; }
+  .ielts-score-card.listening .ielts-score-input{color:var(--accent)}
+  .ielts-score-card.reading   .ielts-score-input{color:var(--green)}
+  .ielts-score-card.writing   .ielts-score-input{color:var(--amber)}
+  .ielts-score-card.speaking  .ielts-score-input{color:var(--rose)}
+  .ielts-overall { text-align:center; padding:20px; background:linear-gradient(135deg,var(--asoft),var(--gsoft)); border-radius:var(--r); margin-bottom:20px; }
+  .ielts-overall label { font-size:12px; text-transform:uppercase; letter-spacing:1.5px; color:var(--dim); font-weight:600; }
+  .ielts-overall .score { font-family:'Fraunces',serif; font-size:48px; font-weight:700; background:linear-gradient(135deg,var(--accent),var(--green)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .ielts-target { font-size:13px; color:var(--dim); margin-top:4px; }
+  .ielts-log { max-height:300px; overflow-y:auto; }
+  .ielts-log::-webkit-scrollbar{width:4px}
+  .ielts-log::-webkit-scrollbar-thumb{background:var(--s3);border-radius:4px}
+  .ielts-entry { display:flex; align-items:center; gap:14px; padding:12px 0; border-bottom:1px solid var(--border); }
+  .ielts-entry:last-child{border-bottom:none}
+  .ielts-entry-date{font-size:12px;color:var(--dim);min-width:80px}
+  .ielts-entry-scores{display:flex;gap:8px;flex:1}
+  .ielts-mini-score{font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px}
+  .ielts-mini-score.l{background:var(--asoft);color:var(--accent)}
+  .ielts-mini-score.r{background:var(--gsoft);color:var(--green)}
+  .ielts-mini-score.w{background:var(--amsoft);color:var(--amber)}
+  .ielts-mini-score.s{background:var(--rsoft);color:var(--rose)}
+  .ielts-entry-overall{font-family:'Fraunces',serif;font-weight:700;font-size:16px;color:var(--text)}
+  .ielts-add-row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .ielts-add-row input{width:68px;padding:8px;text-align:center;background:var(--s2);border:1px solid var(--border);border-radius:var(--rs);color:var(--text);font-family:inherit;font-size:14px}
+  .ielts-add-row input:focus{outline:none;border-color:var(--accent)}
+
+  /* Study plan */
+  .study-item{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:8px;border-radius:var(--rs);background:var(--s2);border:1px solid var(--border);cursor:pointer;transition:all .2s}
+  .study-item:hover{border-color:var(--s3)}
+  .study-check{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;transition:all .2s;display:flex;align-items:center;justify-content:center}
+  .study-item.done .study-check{background:var(--green);border-color:var(--green)}
+  .study-item.done .study-check::after{content:'✓';color:var(--bg);font-size:11px;font-weight:700}
+  .study-item.done .study-text{text-decoration:line-through;color:var(--muted)}
+  .study-text{font-size:14px}
+  .study-tag{margin-left:auto;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px}
+  .study-tag.l{background:var(--asoft);color:var(--accent)}
+  .study-tag.r{background:var(--gsoft);color:var(--green)}
+  .study-tag.w{background:var(--amsoft);color:var(--amber)}
+  .study-tag.s{background:var(--rsoft);color:var(--rose)}
+
+  /* Progress */
+  .progress-bar-wrap{background:var(--s2);border-radius:99px;height:8px;margin:12px 0;overflow:hidden}
+  .progress-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--green));transition:width .5s}
+  .progress-label{font-size:12px;color:var(--dim);text-align:right}
+
+  /* Quote */
+  .quote-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px 28px;margin-bottom:28px;font-family:'Fraunces',serif;font-style:italic;font-size:15px;color:var(--dim);line-height:1.6;position:relative;overflow:hidden}
+  .quote-bar::before{content:'"';position:absolute;top:-10px;left:12px;font-size:80px;color:var(--asoft);font-family:'Fraunces',serif}
+  .quote-bar span{position:relative;z-index:1}
+
+  option{background:var(--s2);color:var(--text)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>✦ Daily Flow</h1>
+    <div class="header-date" id="todayDate"></div>
+  </div>
+
+  <!-- Quote -->
+  <div class="quote-bar"><span id="quoteText"></span></div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" data-tab="routine">⚡ AI Routine</button>
+    <button class="tab" data-tab="habits">🎯 Habits</button>
+    <button class="tab" data-tab="ielts">📚 IELTS</button>
+  </div>
+
+  <!-- ══════════ AI ROUTINE ══════════ -->
+  <div class="panel active" id="panel-routine">
+    <div class="stat-pills">
+      <div class="stat-pill"><div class="label">Focus Mode</div><div class="value" id="focusModeLabel" style="color:var(--accent)">—</div></div>
+      <div class="stat-pill"><div class="label">Target Band</div><div class="value" id="targetBandLabel" style="color:var(--green)">—</div></div>
+      <div class="stat-pill"><div class="label">Study Hours</div><div class="value" id="studyHoursLabel" style="color:var(--amber)">—</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <div class="icon" style="background:var(--asoft);color:var(--accent)">🤖</div>
+        AI Daily Routine Generator
+      </div>
+
+      <div class="routine-controls">
+        <div class="ctrl-group">
+          <label>Wake-up Time</label>
+          <select class="routine-select" id="wakeTime">
+            <option value="5">5:00 AM</option>
+            <option value="6" selected>6:00 AM</option>
+            <option value="7">7:00 AM</option>
+            <option value="8">8:00 AM</option>
+            <option value="9">9:00 AM</option>
+          </select>
+        </div>
+        <div class="ctrl-group">
+          <label>Focus Mode</label>
+          <select class="routine-select" id="focusSelect">
+            <option value="Balanced">Balanced</option>
+            <option value="IELTS Heavy">IELTS Heavy</option>
+            <option value="Max Productivity">Max Productivity</option>
+            <option value="Wellness Focus">Wellness Focus</option>
+          </select>
+        </div>
+        <div class="ctrl-group">
+          <label>IELTS Target</label>
+          <select class="routine-select" id="ieltsGoal">
+            <option value="6.5">Band 6.5</option>
+            <option value="7.0" selected>Band 7.0</option>
+            <option value="7.5">Band 7.5</option>
+            <option value="8.0">Band 8.0</option>
+          </select>
+        </div>
+        <div class="ctrl-group">
+          <label>Weakest Skill</label>
+          <select class="routine-select" id="weakSkill">
+            <option>Listening</option>
+            <option>Reading</option>
+            <option>Writing</option>
+            <option selected>Speaking</option>
+          </select>
+        </div>
+        <div class="ctrl-group">
+          <label>Available Hours</label>
+          <select class="routine-select" id="availHours">
+            <option value="3">3 hours</option>
+            <option value="5" selected>5 hours</option>
+            <option value="7">7 hours</option>
+            <option value="9">9 hours</option>
+          </select>
+        </div>
+        <button class="routine-btn" id="genBtn" onclick="generateRoutine()">✨ Generate Routine</button>
+      </div>
+
+      <div class="ai-output idle" id="routineOutput">
+        Choose your preferences above and click "Generate Routine" to get a personalized daily schedule from Claude AI.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ HABITS ══════════ -->
+  <div class="panel" id="panel-habits">
+    <div class="stat-pills">
+      <div class="stat-pill"><div class="label">Active Habits</div><div class="value" id="activeHabits" style="color:var(--green)">0</div></div>
+      <div class="stat-pill"><div class="label">Today's Done</div><div class="value" id="todayCompletion" style="color:var(--accent)">0%</div></div>
+      <div class="stat-pill"><div class="label">Best Streak</div><div class="value" id="bestStreak" style="color:var(--amber)">0🔥</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><div class="icon" style="background:var(--gsoft);color:var(--green)">✅</div>Weekly Habit Tracker</div>
+      <div style="display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px;padding-right:58px" id="dayLabels"></div>
+      <div id="habitList"></div>
+      <div class="add-habit-row">
+        <input class="add-habit-input" id="newHabitInput" placeholder="Add new habit (e.g. 🏃 Run 5km)">
+        <button class="add-habit-btn" onclick="addHabit()">+ Add</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><div class="icon" style="background:var(--amsoft);color:var(--amber)">📊</div>Today's Progress</div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="habitProgress" style="width:0%"></div></div>
+      <div class="progress-label" id="habitProgressLabel">0 / 0 completed</div>
+    </div>
+  </div>
+
+  <!-- ══════════ IELTS ══════════ -->
+  <div class="panel" id="panel-ielts">
+    <div class="card">
+      <div class="card-title"><div class="icon" style="background:rgba(125,211,252,.12);color:var(--blue)">🎯</div>Current Band Scores</div>
+      <div class="ielts-scores">
+        <div class="ielts-score-card listening"><label>Listening</label><input class="ielts-score-input" id="scoreL" type="number" min="0" max="9" step=".5" value="6.5" onchange="updateOverall()"></div>
+        <div class="ielts-score-card reading"> <label>Reading</label>  <input class="ielts-score-input" id="scoreR" type="number" min="0" max="9" step=".5" value="6.0" onchange="updateOverall()"></div>
+        <div class="ielts-score-card writing"> <label>Writing</label>  <input class="ielts-score-input" id="scoreW" type="number" min="0" max="9" step=".5" value="6.0" onchange="updateOverall()"></div>
+        <div class="ielts-score-card speaking"><label>Speaking</label> <input class="ielts-score-input" id="scoreS" type="number" min="0" max="9" step=".5" value="6.5" onchange="updateOverall()"></div>
+      </div>
+      <div class="ielts-overall">
+        <label>Overall Band</label>
+        <div class="score" id="overallScore">6.5</div>
+        <div class="ielts-target">Target: <strong id="ieltsTargetDisplay">7.0</strong> — <span id="ieltsGap"></span></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><div class="icon" style="background:var(--asoft);color:var(--accent)">📝</div>Today's Study Plan</div>
+        <div id="studyPlan"></div>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" id="studyProgress" style="width:0%"></div></div>
+        <div class="progress-label" id="studyProgressLabel">0 / 0 done</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="icon" style="background:var(--rsoft);color:var(--rose)">📈</div>Score History</div>
+        <div class="ielts-log" id="ieltsLog"></div>
+        <div class="ielts-add-row">
+          <input id="addL" placeholder="L" type="number" step=".5" min="0" max="9">
+          <input id="addR" placeholder="R" type="number" step=".5" min="0" max="9">
+          <input id="addW" placeholder="W" type="number" step=".5" min="0" max="9">
+          <input id="addS" placeholder="S" type="number" step=".5" min="0" max="9">
+          <button class="add-habit-btn" onclick="addIeltsEntry()" style="white-space:nowrap">+ Log</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const today = new Date();
+const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const todayIdx = today.getDay();
+
+$('todayDate').textContent = today.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+
+const quotes = [
+  "The secret of getting ahead is getting started. — Mark Twain",
+  "Small daily improvements over time lead to stunning results. — Robin Sharma",
+  "Success is the sum of small efforts repeated day in and day out. — Robert Collier",
+  "Discipline is the bridge between goals and accomplishment. — Jim Rohn",
+  "You don't have to be great to start, but you have to start to be great. — Zig Ziglar",
+  "Consistency is what transforms average into excellence.",
+  "Every expert was once a beginner. Keep going."
+];
+$('quoteText').textContent = quotes[Math.floor(Math.random() * quotes.length)];
+
+// ── Tabs ──
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  $('panel-' + t.dataset.tab).classList.add('active');
+}));
+
+// ═══════════════════════════════════
+// SMART TEMPLATE ROUTINE GENERATOR
+// ═══════════════════════════════════
+const templates = {
+  'Balanced': (w, weak, hrs) => [
+    { t:w+0.0,  e:'🧘', a:'Morning Meditation & Stretch',      d:'10 min mindfulness + light yoga to wake up' },
+    { t:w+0.33, e:'🍳', a:'Healthy Breakfast',                  d:'Prep a nutritious meal, hydrate well' },
+    { t:w+1.0,  e:'📻', a:'IELTS Listening Practice',           d:'Cambridge 18 — Test 2, Sections 1 & 2 (timed)' },
+    { t:w+1.75, e:'📖', a:'IELTS Reading Drills',               d:'Academic passage — skim, scan & detail questions' },
+    { t:w+2.5,  e:'🚶', a:'Break — Fresh Air Walk',             d:'15 min outside to reset your focus' },
+    { t:w+2.75, e:'📝', a:`${weak} Focus Block`,                d:`Extra practice on your weakest skill: ${weak}` },
+    { t:w+3.75, e:'💼', a:'Deep Work / Study Block',            d:'Work on most important tasks or projects' },
+    { t:w+5.0,  e:'🥗', a:'Lunch & Rest',                      d:'Healthy lunch + 20 min power nap' },
+    { t:w+6.0,  e:'✍️', a:'IELTS Writing — Task 2 Essay',       d:'Full essay on Technology & Society (40 min timed)' },
+    { t:w+7.0,  e:'🎤', a:'Speaking Practice',                  d:'Record Part 2 cue card: Describe a place you love' },
+    { t:w+7.75, e:'🏋️', a:'Exercise',                          d:'30 min cardio or strength training' },
+    { t:w+8.5,  e:'📓', a:'Evening Review & Planning',          d:'Journal progress, review vocab, set tomorrow\'s goals' },
+  ],
+  'IELTS Heavy': (w, weak, hrs) => [
+    { t:w+0.0,  e:'⚡', a:'Quick Morning Routine',              d:'Hydrate, stretch, light breakfast — keep it fast' },
+    { t:w+0.5,  e:'📻', a:'Full Listening Mock Test',           d:'Cambridge 18 Test 3 — all 4 sections, exam conditions' },
+    { t:w+1.5,  e:'🔍', a:'Listening Answer Review',            d:'Analyse every mistake, note error patterns' },
+    { t:w+2.0,  e:'📖', a:'Reading — 3 Passages Timed',        d:'20 min per passage, strict exam conditions' },
+    { t:w+3.0,  e:'☕', a:'Short Break',                        d:'15 min — snack, stretch, no screens' },
+    { t:w+3.25, e:'✍️', a:'Writing Task 1',                    d:'Graph/chart description — 20 min timed' },
+    { t:w+3.75, e:'✍️', a:'Writing Task 2 Essay',              d:'Full essay: Urbanisation & Society (40 min)' },
+    { t:w+4.75, e:'🥗', a:'Lunch Break',                       d:'Eat well, rest, recharge for the afternoon' },
+    { t:w+5.75, e:'🎤', a:`${weak} Intensive — Part 1 & 2`,    d:`Extra focus on ${weak} — record & self-evaluate` },
+    { t:w+6.75, e:'🎤', a:'Speaking Part 3 Discussion',         d:'Complex opinion responses on global topics' },
+    { t:w+7.5,  e:'📚', a:'Grammar & Vocabulary',              d:'Band 7+ structures, collocations, academic wordlist' },
+    { t:w+8.25, e:'🌙', a:'Evening Review',                    d:'Track today\'s scores, light reading, wind down' },
+  ],
+  'Max Productivity': (w, weak, hrs) => [
+    { t:w+0.0,  e:'🚿', a:'Cold Shower & Power Routine',        d:'5 min cold exposure + affirmations to activate focus' },
+    { t:w+0.25, e:'🎯', a:'Priority Task #1 — Deep Work',       d:'Most important task first, no distractions (Pomodoro)' },
+    { t:w+1.5,  e:'🎯', a:'Priority Task #2',                   d:'Second most critical task of the day' },
+    { t:w+2.5,  e:'📝', a:`IELTS ${weak} Quick Sprint`,         d:`30 min targeted ${weak} practice — no breaks` },
+    { t:w+3.0,  e:'📧', a:'Inbox Zero + Admin',                 d:'Clear emails, messages and pending tasks' },
+    { t:w+3.5,  e:'💡', a:'Skill Development Block',            d:'Work on long-term personal or career skills' },
+    { t:w+4.5,  e:'🎧', a:'Lunch + Learn',                     d:'Eat while listening to an educational podcast' },
+    { t:w+5.5,  e:'🚀', a:'Project Work Sprint',                d:'90 min deep focus on your main project' },
+    { t:w+7.0,  e:'📚', a:'IELTS Vocab & Grammar',             d:'30 min — academic word list + complex sentences' },
+    { t:w+7.5,  e:'🏃', a:'Exercise',                          d:'45 min workout — your choice of activity' },
+    { t:w+8.5,  e:'📓', a:'Weekly Review & Goal Setting',       d:'Reflect on progress, plan tomorrow, set targets' },
+  ],
+  'Wellness Focus': (w, weak, hrs) => [
+    { t:w+0.0,  e:'🌅', a:'Sunrise Yoga & Breathwork',          d:'30 min gentle flow + 4-7-8 box breathing' },
+    { t:w+0.5,  e:'🍵', a:'Mindful Breakfast',                  d:'Cook and eat without any screens — be present' },
+    { t:w+1.25, e:'🌿', a:'Nature Walk / Outdoor Time',         d:'30 min in fresh air and natural sunlight' },
+    { t:w+1.75, e:'📓', a:'Journaling & Gratitude',             d:'Write 3 gratitudes + set your daily intention' },
+    { t:w+2.25, e:'📖', a:`IELTS ${weak} — Gentle Study`,       d:`45 min relaxed ${weak} practice, no pressure` },
+    { t:w+3.25, e:'🎨', a:'Creative Time',                      d:'Draw, write freely, or explore a hobby you enjoy' },
+    { t:w+4.25, e:'🥗', a:'Healthy Lunch & Social Time',        d:'Eat well, call a friend or family member' },
+    { t:w+5.25, e:'📝', a:'IELTS Writing or Speaking',          d:'45 min stress-free practice session' },
+    { t:w+6.25, e:'💃', a:'Movement — Your Choice',             d:'Dance, swim, hike, cycle — whatever brings joy' },
+    { t:w+7.25, e:'📵', a:'Digital Detox Hour',                 d:'No screens — read a physical book or meditate' },
+    { t:w+8.25, e:'🛁', a:'Evening Self-care',                  d:'Skincare routine, herbal tea, gentle wind-down' },
+    { t:w+9.0,  e:'🌙', a:'Gratitude Close',                   d:'Reflect on the day, set a gentle intention for tomorrow' },
+  ],
+};
+
+function fmtTime(h) {
+  const hr = Math.floor(h) % 24;
+  const mn = Math.round((h - Math.floor(h)) * 60);
+  const suffix = hr >= 12 ? 'PM' : 'AM';
+  const dh = hr > 12 ? hr - 12 : hr === 0 ? 12 : hr;
+  return `${dh}:${mn.toString().padStart(2,'0')} ${suffix}`;
+}
+
+function generateRoutine() {
+  const wake  = parseInt($('wakeTime').value);
+  const focus = $('focusSelect').value;
+  const band  = $('ieltsGoal').value;
+  const weak  = $('weakSkill').value;
+  const hrs   = $('availHours').value;
+
+  $('focusModeLabel').textContent  = focus;
+  $('targetBandLabel').textContent = 'Band ' + band;
+  $('studyHoursLabel').textContent = hrs + 'h';
+
+  const items = templates[focus](wake, weak, hrs);
+  const tl = $('routineTimeline');
+  tl.innerHTML = '';
+  items.forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'routine-item';
+    div.style.animationDelay = `${i * 0.05}s`;
+    div.innerHTML = `<div class="time">${fmtTime(item.t)}</div><div class="activity">${item.e} <strong>${item.a}</strong><small>${item.d}</small></div>`;
+    tl.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════
+// HABITS (unchanged from original)
+// ═══════════════════════════════════
+const DEFAULT_HABITS = [
+  { name:'📖 Read 30 min',    days:[0,0,0,0,0,0,0], streak:3 },
+  { name:'🏋️ Exercise',       days:[0,0,0,0,0,0,0], streak:5 },
+  { name:'💧 Drink 2L Water', days:[0,0,0,0,0,0,0], streak:7 },
+  { name:'📝 IELTS Practice', days:[0,0,0,0,0,0,0], streak:2 },
+  { name:'🧘 Meditate',       days:[0,0,0,0,0,0,0], streak:4 },
+  { name:'😴 Sleep by 11 PM', days:[0,0,0,0,0,0,0], streak:1 },
+];
+
+function loadHabits() {
+  try {
+    const saved = localStorage.getItem('dailyflow_habits');
+    return saved ? JSON.parse(saved) : DEFAULT_HABITS;
+  } catch { return DEFAULT_HABITS; }
+}
+function saveHabits() {
+  try { localStorage.setItem('dailyflow_habits', JSON.stringify(habits)); } catch {}
+}
+let habits = loadHabits();
+
+function renderDayLabels() {
+  const wrap = $('dayLabels'); wrap.innerHTML = '';
+  for (let i = 0; i < 7; i++) {
+    const d = document.createElement('div');
+    d.style.cssText = `width:32px;text-align:center;font-size:10px;font-weight:600;color:${i===todayIdx?'var(--accent)':'var(--muted)'}`;
+    d.textContent = dayNames[i]; wrap.appendChild(d);
+  }
+}
+
+function renderHabits() {
+  renderDayLabels();
+  const list = $('habitList'); list.innerHTML = '';
+  let done = 0, best = 0;
+  habits.forEach((h, hi) => {
+    if (h.days[todayIdx]) done++;
+    if (h.streak > best) best = h.streak;
+    const row = document.createElement('div'); row.className = 'habit-row';
+    let dhtml = '';
+    for (let d = 0; d < 7; d++) {
+      dhtml += `<div class="habit-day ${h.days[d]?'checked':''}" onclick="toggleHabit(${hi},${d})"></div>`;
+    }
+    row.innerHTML = `<span class="habit-name">${h.name}</span><div class="habit-days">${dhtml}</div><span class="habit-streak">${h.streak}🔥</span>`;
+    list.appendChild(row);
+  });
+  const pct = habits.length ? Math.round(done / habits.length * 100) : 0;
+  $('activeHabits').textContent = habits.length;
+  $('todayCompletion').textContent = pct + '%';
+  $('bestStreak').textContent = best + '🔥';
+  $('habitProgress').style.width = pct + '%';
+  $('habitProgressLabel').textContent = `${done} / ${habits.length} completed today`;
+}
+
+function toggleHabit(hi, di) {
+  habits[hi].days[di] = habits[hi].days[di] ? 0 : 1;
+  let s = 0;
+  for (let d = todayIdx; d >= 0; d--) { if (habits[hi].days[d]) s++; else break; }
+  habits[hi].streak = s;
+  renderHabits();
+generateRoutine(); saveHabits();
+}
+
+function addHabit() {
+  const v = $('newHabitInput').value.trim();
+  if (!v) return;
+  habits.push({ name:v, days:[0,0,0,0,0,0,0], streak:0 });
+  $('newHabitInput').value = '';
+  renderHabits(); saveHabits();
+}
+$('newHabitInput').addEventListener('keydown', e => { if (e.key==='Enter') addHabit(); });
+renderHabits();
+
+// ═══════════════════════════════════
+// IELTS (unchanged from original)
+// ═══════════════════════════════════
+function roundIelts(n) { return (Math.round(n * 2) / 2).toFixed(1); }
+
+function updateOverall() {
+  const l=+$('scoreL').value||0, r=+$('scoreR').value||0, w=+$('scoreW').value||0, s=+$('scoreS').value||0;
+  const ov = roundIelts((l+r+w+s)/4);
+  $('overallScore').textContent = ov;
+  const tgt = parseFloat($('ieltsGoal')?.value || 7.0);
+  $('ieltsTargetDisplay').textContent = tgt;
+  const gap = tgt - parseFloat(ov);
+  if (gap <= 0) { $('ieltsGap').textContent = '🎉 Target reached!'; $('ieltsGap').style.color = 'var(--green)'; }
+  else          { $('ieltsGap').textContent = `${gap.toFixed(1)} bands to go`; $('ieltsGap').style.color = 'var(--rose)'; }
+}
+updateOverall();
+
+// Study plan
+const studyPlan = [
+  { text:'Complete Cambridge 18 Listening Test 3', tag:'l', label:'Listening' },
+  { text:'Read 2 academic passages (timed)', tag:'r', label:'Reading' },
+  { text:'Write Task 2 essay: Technology & Society', tag:'w', label:'Writing' },
+  { text:'Practice Part 2 cue card — Describe a place', tag:'s', label:'Speaking' },
+  { text:'Review 15 academic vocabulary words', tag:'r', label:'Reading' },
+  { text:'Listen to BBC podcast + take notes', tag:'l', label:'Listening' },
+];
+let studyDone = new Set();
+function renderStudyPlan() {
+  const wrap = $('studyPlan'); wrap.innerHTML = '';
+  studyPlan.forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = `study-item ${studyDone.has(i)?'done':''}`;
+    div.onclick = () => { studyDone.has(i)?studyDone.delete(i):studyDone.add(i); renderStudyPlan(); };
+    div.innerHTML = `<div class="study-check"></div><span class="study-text">${item.text}</span><span class="study-tag ${item.tag}">${item.label}</span>`;
+    wrap.appendChild(div);
+  });
+  const pct = Math.round(studyDone.size / studyPlan.length * 100);
+  $('studyProgress').style.width = pct + '%';
+  $('studyProgressLabel').textContent = `${studyDone.size} / ${studyPlan.length} done`;
+}
+renderStudyPlan();
+
+// Score history
+function loadHistory() {
+  try {
+    const saved = localStorage.getItem('dailyflow_ielts');
+    return saved ? JSON.parse(saved) : [
+      { date:'2026-01-15', l:6.0, r:5.5, w:5.5, s:6.0 },
+      { date:'2026-01-28', l:6.0, r:6.0, w:5.5, s:6.0 },
+      { date:'2026-02-05', l:6.5, r:6.0, w:6.0, s:6.0 },
+      { date:'2026-02-14', l:6.5, r:6.0, w:6.0, s:6.5 },
+    ];
+  } catch { return []; }
+}
+function saveHistory() {
+  try { localStorage.setItem('dailyflow_ielts', JSON.stringify(ieltsHistory)); } catch {}
+}
+let ieltsHistory = loadHistory();
+
+function renderIeltsLog() {
+  const log = $('ieltsLog'); log.innerHTML = '';
+  [...ieltsHistory].reverse().forEach(e => {
+    const ov = roundIelts((e.l+e.r+e.w+e.s)/4);
+    const div = document.createElement('div'); div.className = 'ielts-entry';
+    div.innerHTML = `<div class="ielts-entry-date">${new Date(e.date).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</div>
+      <div class="ielts-entry-scores">
+        <span class="ielts-mini-score l">L ${e.l}</span>
+        <span class="ielts-mini-score r">R ${e.r}</span>
+        <span class="ielts-mini-score w">W ${e.w}</span>
+        <span class="ielts-mini-score s">S ${e.s}</span>
+      </div>
+      <div class="ielts-entry-overall">${ov}</div>`;
+    log.appendChild(div);
+  });
+}
+renderIeltsLog();
+
+function addIeltsEntry() {
+  const l=parseFloat($('addL').value), r=parseFloat($('addR').value),
+        w=parseFloat($('addW').value), s=parseFloat($('addS').value);
+  if ([l,r,w,s].some(isNaN)) { alert('Please fill all 4 scores'); return; }
+  ieltsHistory.push({ date: today.toISOString().split('T')[0], l, r, w, s });
+  [$('addL'),$('addR'),$('addW'),$('addS')].forEach(x => x.value='');
+  $('scoreL').value=l; $('scoreR').value=r; $('scoreW').value=w; $('scoreS').value=s;
+  updateOverall(); renderIeltsLog(); saveHistory();
+}
+</script>
+</body>
+</html>
